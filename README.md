@@ -6,7 +6,9 @@ A set of glassy, Frutiger Aero-inspired desktop widgets for macOS, built for [Ü
 |---|---|
 | **AeroClock** | A floating circular glass clock with tick marks, hour/minute/second hands and rising bubbles |
 | **AeroPlayer** | An iPod-style "Now Playing" widget with a circular click wheel |
+| **AeroWeather** | A frosted-glass weather card with current conditions, air quality (AQI) and a 3-day forecast |
 | **AeroGallery** | A square photo-library shortcut with the Windows XP "Bliss" cover; click to open Photos |
+| **AeroGitHub** | A dark-glass GitHub card with a contribution heatmap and recent public activity |
 
 ## Requirements
 
@@ -17,11 +19,20 @@ A set of glassy, Frutiger Aero-inspired desktop widgets for macOS, built for [Ü
 brew install --cask ubersicht
 ```
 
-- The player widget also requires [nowplaying-cli](https://github.com/kirtan-shah/nowplaying-cli):
+- The player widget requires [nowplaying-cli](https://github.com/kirtan-shah/nowplaying-cli):
 
 ```bash
 brew install nowplaying-cli
 ```
+
+- The GitHub widget requires the [GitHub CLI](https://cli.github.com), logged in to your account:
+
+```bash
+brew install gh
+gh auth login
+```
+
+Weather and air-quality data come from [Open-Meteo](https://open-meteo.com) and need no API key.
 
 ## Installation
 
@@ -35,10 +46,11 @@ Alternatively, copy the `.widget` folders into Übersicht's widget directory (me
 
 ## Usage
 
-All three widgets support:
+All widgets support:
 
 - **Drag** to move
 - **Scroll wheel** to scale
+- **Drag the bottom-right grip** to scale (AeroWeather / AeroGitHub)
 - **Right-click** to reset position and scale
 
 Position and scale are remembered across restarts.
@@ -61,12 +73,46 @@ Clickable controls require granting Übersicht Accessibility access:
 
 > System Settings → Privacy & Security → Accessibility → enable Übersicht
 
+### AeroWeather
+
+A frosted-glass card showing:
+
+- Current temperature, condition, feels-like temperature and daily high/low
+- Humidity and wind speed
+- Air quality (US AQI) with color-coded level: Good / Moderate / Unhealthy for Sensitive Groups / Unhealthy / Very Unhealthy / Hazardous
+- A 3-day forecast
+
+The city is configured at the top of `AeroWeather.widget/index.jsx`:
+
+```js
+const CITY = { name: 'Chengdu', lat: 30.5728, lon: 104.0668 }
+```
+
+Data refreshes every 15 minutes and is cached locally.
+
 ### AeroGallery
 
 Click to open the macOS Photos app. The cover is an embedded Windows XP "Bliss" image for personal use only. Bliss is copyright Microsoft / Charles O'Rear.
 
+### AeroGitHub
+
+A dark-glass card showing:
+
+- Total contributions over the past year
+- A contribution heatmap for the last 26 weeks
+- Recent public activity (pushes, repository creation, stars, PRs, issues, releases)
+
+Set your username at the top of `AeroGitHub.widget/index.jsx`:
+
+```js
+const USER = 'TeoSakai'
+```
+
+It reads data through the local `gh` CLI session, so run `gh auth login` first. Data refreshes every 15 minutes and is cached locally.
+
 ## Notes
 
-- The widgets make no external network requests and include no telemetry.
+- The widgets make no external requests except the weather/AQI endpoints (Open-Meteo) and GitHub (via `gh`).
+- No telemetry.
 - AeroPlayer reads media metadata locally through `nowplaying-cli`.
 - Widget position and scale are stored in the Übersicht WebView's localStorage.
