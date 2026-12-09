@@ -82,11 +82,11 @@ A frosted-glass card showing:
 - Air quality (US AQI) with color-coded level: Good / Moderate / Unhealthy for Sensitive Groups / Unhealthy / Very Unhealthy / Hazardous
 - A 3-day forecast
 
-The city is configured at the top of `AeroWeather.widget/index.jsx`:
+Click the city name to open the city menu. It includes a built-in list (Chengdu, Deyang, Chongqing, Beijing, Shanghai, Guangzhou, Shenzhen, Hangzhou, Xi'an, Wuhan) and an **Auto Locate** option.
 
-```js
-const CITY = { name: 'Chengdu', lat: 30.5728, lon: 104.0668 }
-```
+Auto Locate asks macOS Location Services first, reverse-geocodes the coordinates into a city name, and falls back to IP geolocation. IP geolocation can be imprecise on mobile networks, so a manual choice is always available.
+
+The city list is defined in the `CITIES` array at the top of `AeroWeather.widget/index.jsx` and is easy to extend.
 
 Data refreshes every 15 minutes and is cached locally.
 

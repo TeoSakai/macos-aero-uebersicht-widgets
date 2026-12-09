@@ -3,7 +3,43 @@ import { css, run } from 'uebersicht'
 // ─────────────────────────────────────────────
 //  城市与外观配置
 // ─────────────────────────────────────────────
-const CITY = { name: '成都', lat: 30.5728, lon: 104.0668 }
+const CITIES = [
+  { name: '成都', lat: 30.5728, lon: 104.0668 },
+  { name: '德阳', lat: 31.128, lon: 104.398 },
+  { name: '重庆', lat: 29.563, lon: 106.5516 },
+  { name: '北京', lat: 39.9042, lon: 116.4074 },
+  { name: '上海', lat: 31.2304, lon: 121.4737 },
+  { name: '广州', lat: 23.1291, lon: 113.2644 },
+  { name: '深圳', lat: 22.5431, lon: 114.0579 },
+  { name: '杭州', lat: 30.2741, lon: 120.1551 },
+  { name: '西安', lat: 34.3416, lon: 108.9398 },
+  { name: '武汉', lat: 30.5928, lon: 114.3055 },
+]
+
+const CITY_KEY = 'aeroWeatherCity'
+const LOC_KEY = 'aeroWeatherDetected'
+const DEFAULT_CITY = '德阳'
+
+const loadCityIndex = () => {
+  const v = parseInt(localStorage.getItem(CITY_KEY), 10)
+  if (Number.isFinite(v) && v >= 0 && v < CITIES.length) return v
+  const i = CITIES.findIndex((c) => c.name === DEFAULT_CITY)
+  return i >= 0 ? i : 0
+}
+
+const loadDetected = () => {
+  try {
+    const d = JSON.parse(localStorage.getItem(LOC_KEY))
+    if (d && typeof d.lat === 'number' && typeof d.lon === 'number') return d
+  } catch (e) {}
+  return null
+}
+
+let cityIndex = loadCityIndex()
+let detectedCity = loadDetected()
+let pickerOpen = false
+
+const currentCity = () => detectedCity || CITIES[cityIndex] || CITIES[0]
 
 const DEFAULT_SCALE = 0.85
 const MIN_SCALE = 0.45
@@ -17,16 +53,16 @@ const SCALE_KEY = 'aeroWeatherScale'
 const CACHE_KEY = 'aeroWeatherCache'
 const REFRESH_MS = 15 * 60 * 1000
 
-const API =
+const apiUrl = (c) =>
   'https://api.open-meteo.com/v1/forecast' +
-  `?latitude=${CITY.lat}&longitude=${CITY.lon}` +
+  `?latitude=${c.lat}&longitude=${c.lon}` +
   '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m' +
   '&daily=weather_code,temperature_2m_max,temperature_2m_min' +
   '&timezone=auto&forecast_days=4'
 
-const AQI_API =
+const aqiUrl = (c) =>
   'https://air-quality-api.open-meteo.com/v1/air-quality' +
-  `?latitude=${CITY.lat}&longitude=${CITY.lon}` +
+  `?latitude=${c.lat}&longitude=${c.lon}` +
   '&current=us_aqi,pm2_5&timezone=auto'
 
 const WMO = {
@@ -261,8 +297,9 @@ const normalize = (d, aqi) => {
 }
 
 const fetchWeather = () => {
-  const weatherCmd = `/usr/bin/curl -s --max-time 15 '${API}'`
-  const aqiCmd = `/usr/bin/curl -s --max-time 15 '${AQI_API}'`
+  const c = currentCity()
+  const weatherCmd = `/usr/bin/curl -s --max-time 15 '${apiUrl(c)}'`
+  const aqiCmd = `/usr/bin/curl -s --max-time 15 '${aqiUrl(c)}'`
   return Promise.all([run(weatherCmd), run(aqiCmd).catch(() => '')])
     .then(([out, aqiOut]) => {
       const data = JSON.parse(out)
@@ -271,12 +308,111 @@ const fetchWeather = () => {
         aqi = JSON.parse(aqiOut).current || null
       } catch (e) {}
       weather = normalize(data, aqi)
+      weather.city = c.name
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify(weather))
       } catch (e) {}
       dispatchRef && dispatchRef({ output: String(Date.now()) })
     })
     .catch(() => {})
+}
+
+const refreshView = () => {
+  dispatchRef && dispatchRef({ output: String(Date.now()) })
+}
+
+const toggleCityPicker = (e) => {
+  e.stopPropagation()
+  pickerOpen = !pickerOpen
+  refreshView()
+}
+
+const selectCity = (i, e) => {
+  e.stopPropagation()
+  cityIndex = i
+  detectedCity = null
+  pickerOpen = false
+  try {
+    localStorage.setItem(CITY_KEY, String(i))
+    localStorage.removeItem(LOC_KEY)
+  } catch (e) {}
+  refreshView()
+  fetchWeather()
+}
+
+const autoLocate = (e) => {
+  if (e) e.stopPropagation()
+  pickerOpen = false
+  refreshView()
+
+  const reverse = (lat, lon) =>
+    run(
+      `/usr/bin/curl -s --max-time 10 'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh'`
+    ).then((out) => {
+      const d = JSON.parse(out)
+      return { name: d.city || d.locality || '当前位置', lat, lon }
+    })
+
+  const apply = (city) => {
+    if (!city || typeof city.lat !== 'number') return
+    detectedCity = city
+    try {
+      localStorage.setItem(LOC_KEY, JSON.stringify(city))
+    } catch (e) {}
+    refreshView()
+    fetchWeather()
+  }
+
+  const ipFallback = () =>
+    run("/usr/bin/curl -s --max-time 8 'https://myip.ipip.net'")
+      .then((txt) => {
+        const m = String(txt).match(/来自于：\s*([^\n]+)/)
+        if (!m) throw new Error('no ip location')
+        const parts = m[1].trim().split(/\s+/)
+        const name = parts.length >= 3 ? parts[2] : parts[parts.length - 1]
+        return run(
+          `/usr/bin/curl -s --max-time 10 'https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=zh&format=json'`
+        ).then((out) => {
+          const d = JSON.parse(out)
+          const r = d.results && d.results[0]
+          if (!r) throw new Error('no geocode')
+          return { name: r.name || name, lat: r.latitude, lon: r.longitude }
+        })
+      })
+      .then(apply)
+      .catch(() => {})
+
+  if (!navigator.geolocation) {
+    ipFallback()
+    return
+  }
+
+  let settled = false
+  const timer = setTimeout(() => {
+    if (settled) return
+    settled = true
+    ipFallback()
+  }, 12000)
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      const coords = pos && pos.coords ? pos.coords : pos
+      if (!coords || typeof coords.latitude !== 'number') {
+        ipFallback()
+        return
+      }
+      reverse(coords.latitude, coords.longitude).then(apply).catch(ipFallback)
+    },
+    () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      ipFallback()
+    }
+  )
 }
 
 export const init = (dispatch) => {
@@ -329,6 +465,7 @@ const fmt = (n) => (n == null ? '--' : Math.round(n))
 
 export const render = () => {
   const w = weather || {}
+  const city = currentCity()
   const info = WMO[w.code] || { label: '--', icon: 'cloudy' }
   const days = (w.days || []).slice(1, 4)
   const today = (w.days || [])[0] || {}
@@ -349,9 +486,36 @@ export const render = () => {
     >
       <div className="panel">
         <div className="head">
-          <div className="city">{CITY.name}</div>
+          <div
+            className="city"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={toggleCityPicker}
+          >
+            {city.name}
+            <span className="chev">⌄</span>
+          </div>
           <div className="badge">NOW</div>
         </div>
+
+        {pickerOpen && (
+          <div className="city-menu" onMouseDown={(e) => e.stopPropagation()}>
+            <div
+              className={'city-item auto' + (detectedCity ? ' active' : '')}
+              onClick={autoLocate}
+            >
+              📍 自动定位
+            </div>
+            {CITIES.map((c, i) => (
+              <div
+                key={c.name}
+                className={'city-item' + (i === cityIndex ? ' active' : '')}
+                onClick={(e) => selectCity(i, e)}
+              >
+                {c.name}
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="scene">
           <WeatherIcon type={info.icon} isDay={w.isDay !== false} size={126} />
@@ -450,11 +614,65 @@ export const className = css`
   }
 
   .city {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     font-size: 16px;
     font-weight: 600;
     letter-spacing: 2px;
     color: #24303a;
     text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+    cursor: pointer;
+  }
+
+  .chev {
+    font-size: 10px;
+    opacity: 0.6;
+    letter-spacing: 0;
+  }
+
+  .city-menu {
+    position: absolute;
+    top: 42px;
+    left: 18px;
+    right: 18px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 10px;
+    border-radius: 18px;
+    background: rgba(15, 30, 45, 0.68);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 14px 30px rgba(0, 20, 40, 0.35);
+    z-index: 20;
+  }
+
+  .city-item {
+    padding: 8px 0;
+    text-align: center;
+    border-radius: 10px;
+    font-size: 11px;
+    color: #eaf6ff;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+  }
+
+  .city-item.auto {
+    grid-column: 1 / -1;
+    font-weight: 600;
+  }
+
+  .city-item:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .city-item.active {
+    background: rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+    font-weight: 600;
   }
 
   .badge {
