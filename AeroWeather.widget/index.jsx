@@ -595,15 +595,17 @@ export const className = css`
     width: 330px;
     padding: 18px 20px 14px;
     border-radius: 42px;
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.5) 0%, rgba(245, 248, 252, 0.3) 45%, rgba(255, 255, 255, 0.36) 100%);
-    -webkit-backdrop-filter: blur(24px) saturate(1.35);
-    backdrop-filter: blur(24px) saturate(1.35);
-    border: 1px solid rgba(255, 255, 255, 0.7);
+    background:
+      radial-gradient(80% 55% at 30% 12%, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0) 55%),
+      linear-gradient(150deg, rgba(255, 255, 255, 0.72) 0%, rgba(235, 245, 252, 0.42) 30%, rgba(185, 210, 228, 0.32) 70%, rgba(110, 140, 165, 0.42) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+    backdrop-filter: blur(18px) saturate(1.25);
+    border: 1px solid rgba(255, 255, 255, 0.6);
     box-shadow:
-      inset 0 1px 1px rgba(255, 255, 255, 0.85),
-      inset 0 -14px 30px rgba(0, 20, 40, 0.08),
-      0 22px 45px rgba(0, 20, 40, 0.28),
-      0 0 0 1px rgba(255, 255, 255, 0.12);
+      inset 0 2px 4px rgba(255, 255, 255, 0.95),
+      inset 0 -6px 14px rgba(15, 45, 80, 0.22),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+      0 22px 45px rgba(0, 20, 40, 0.32);
     overflow: hidden;
   }
 
@@ -736,9 +738,11 @@ export const className = css`
     flex: 1;
     padding: 8px 12px;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.65);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    background: rgba(255, 255, 255, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.75),
+      inset 0 -2px 5px rgba(0, 40, 80, 0.08);
   }
 
   .stat span {
@@ -786,8 +790,9 @@ export const className = css`
     gap: 3px;
     padding: 8px 4px 6px;
     border-radius: 18px;
-    background: rgba(255, 255, 255, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.6);
+    background: rgba(255, 255, 255, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
   }
 
   .dname {
